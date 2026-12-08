@@ -43,10 +43,11 @@ npm test                          # unit tests, then end-to-end tests
 | Command | What it runs |
 |---------|--------------|
 | `npm run test:unit` | Vitest unit tests in `src/**/*.test.ts` (money math, invoice numbers, session tokens, webhook signatures) |
-| `npm run test:e2e` | Playwright tests in `tests/e2e/`. Starts the stack with `docker compose up -d --build --wait` first; set `SKIP_COMPOSE=1` to use an already running app, `BASE_URL` to point elsewhere. |
+| `npm run test:e2e` | Playwright tests in `tests/e2e/`. Starts the stack with `docker compose up -d --build --wait` first; set `SKIP_COMPOSE=1` to use an already running app, `APP_URL` to point elsewhere. |
+| `npm run test:exploits` | The exploit suite in `tests/exploits/`: one file per audit finding, attacking the running app over HTTP and in a real browser. It asserts the safe behaviour, so **every test fails on this version**. Not part of `npm test`. |
 | `npm run lint`, `npm run typecheck` | ESLint and TypeScript |
 
-The normal tests cover sign-up, login, logout, creating and searching invoices, the admin page and a signed payment webhook. They all pass. That is the point: passing tests do not mean the app is safe.
+The normal tests cover sign-up, login, logout, creating and searching invoices, the admin page and a signed payment webhook. They all pass. That is the point: passing tests do not mean the app is safe. The audit with all 13 findings is in [`docs/AUDIT.md`](docs/AUDIT.md).
 
 ## Layout
 
@@ -56,7 +57,8 @@ src/lib/            auth (JWT cookie), Prisma client, money helpers, webhook sig
 src/proxy.ts        CORS for /api/*
 prisma/             schema, migrations, seed
 tests/e2e/          Playwright tests
-docs/               injected flaws (and later the audit)
+tests/exploits/     exploit suite, one file per audit finding
+docs/               audit, injected flaws, raw scanner reports (scans/), exploit run output (evidence/)
 ```
 
 ## Case study

@@ -1,0 +1,42 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 4,
+  "EndLine": 4,
+  "StartColumn": 2,
+  "EndColumn": 63,
+  "Match": "NEXT_PUBLIC_ADMIN_API_KEY=REDACTED",
+  "Secret": "REDACTED",
+  "File": ".env",
+  "SymlinkFile": "",
+  "Commit": "60e1e1e087cbab086f16e13217ab4f39ff5054f2",
+  "Entropy": 3.7390978,
+  "Author": "Reza",
+  "Email": "syahriar.reza@gmail.com",
+  "Date": "2026-12-08T21:41:16Z",
+  "Message": "Build the Invoice Tracker app with deliberately planted flaws\n\nBefore version of the vibe-app-rescue case study: Next.js 16, Prisma 7\nand PostgreSQL in Docker Compose, with unit and end-to-end tests. The\napp works and its tests pass, but it contains 13 typical AI-generated\nmistakes listed in docs/injected-flaws.md. Do not deploy.\n\nCo-Authored-By: Claude Opus 5.5 \u003cnoreply@anthropic.com\u003e",
+  "Tags": [],
+  "Fingerprint": "60e1e1e087cbab086f16e13217ab4f39ff5054f2:.env:generic-api-key:4"
+ },
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 7,
+  "EndLine": 7,
+  "StartColumn": 2,
+  "EndColumn": 62,
+  "Match": "PAYFLOW_WEBHOOK_SECRET=REDACTED",
+  "Secret": "REDACTED",
+  "File": ".env",
+  "SymlinkFile": "",
+  "Commit": "60e1e1e087cbab086f16e13217ab4f39ff5054f2",
+  "Entropy": 4.5766177,
+  "Author": "Reza",
+  "Email": "syahriar.reza@gmail.com",
+  "Date": "2026-12-08T21:41:16Z",
+  "Message": "Build the Invoice Tracker app with deliberately planted flaws\n\nBefore version of the vibe-app-rescue case study: Next.js 16, Prisma 7\nand PostgreSQL in Docker Compose, with unit and end-to-end tests. The\napp works and its tests pass, but it contains 13 typical AI-generated\nmistakes listed in docs/injected-flaws.md. Do not deploy.\n\nCo-Authored-By: Claude Opus 5.5 \u003cnoreply@anthropic.com\u003e",
+  "Tags": [],
+  "Fingerprint": "60e1e1e087cbab086f16e13217ab4f39ff5054f2:.env:generic-api-key:7"
+ }
+]

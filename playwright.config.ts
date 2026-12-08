@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-export const BASE_URL = process.env.BASE_URL ?? "http://localhost:3410";
+export const BASE_URL = process.env.APP_URL ?? "http://localhost:3410";
 
 export default defineConfig({
   testDir: "tests/e2e",

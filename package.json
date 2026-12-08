@@ -12,7 +12,8 @@
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "db:seed": "prisma db seed",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:exploits": "vitest run --config vitest.exploits.config.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
