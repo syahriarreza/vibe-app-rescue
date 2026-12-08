@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(USER)
+  companyName  String?
+  createdAt    DateTime  @default(now())
+  invoices     Invoice[]
+}
+
+model Invoice {
+  id          Int           @id @default(autoincrement())
+  number      String
+  clientName  String
+  clientEmail String
+  status      InvoiceStatus @default(DRAFT)
+  dueDate     DateTime
+  notes       String?
+  total       Float         @default(0)
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  userId      Int
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items       InvoiceItem[]
+
+  @@unique([userId, number])
+  @@index([userId])
+}
+
+model InvoiceItem {
+  id          Int     @id @default(autoincrement())
+  description String
+  quantity    Float
+  unitPrice   Float
+  invoiceId   Int
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
