@@ -1,0 +1,64 @@
+# Production configuration. Secrets come from the environment or an env file kept outside git:
+#   docker compose -f compose.prod.yml --env-file /path/to/prod.env up -d --build --wait
+# Required: POSTGRES_PASSWORD, JWT_SECRET (>= 32 bytes), PAYFLOW_WEBHOOK_SECRET.
+# Optional: APP_PORT (default 3420), CORS_ALLOWED_ORIGINS.
+# The app listens on 127.0.0.1 only: put a TLS-terminating reverse proxy in front of it that
+# sets X-Forwarded-For (used by the login rate limit).
+name: vibe-app-rescue-prod
+
+x-database-url: &database-url postgresql://invoices:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/invoices?schema=public
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: invoices
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: invoices
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoices -d invoices"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Applies pending migrations, then exits. No demo seed in production.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: *database-url
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      PAYFLOW_WEBHOOK_SECRET: ${PAYFLOW_WEBHOOK_SECRET:?set PAYFLOW_WEBHOOK_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3420}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
