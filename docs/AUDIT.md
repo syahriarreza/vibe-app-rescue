@@ -23,21 +23,21 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 ## Findings
 
-| ID | Finding | Severity | Exploit test |
-|----|---------|----------|--------------|
-| F-01 | SQL injection in invoice search | Critical | `tests/exploits/f01-sql-injection.test.ts` |
-| F-02 | Login sessions can be forged with a default secret | Critical | `tests/exploits/f02-forged-session.test.ts` |
-| F-03 | Admin API key is published in the website's JavaScript | Critical | `tests/exploits/f03-admin-key-in-bundle.test.ts` |
-| F-04 | Any user can read, change and delete any invoice (IDOR) | Critical | `tests/exploits/f04-idor.test.ts` |
-| F-05 | Users can set fields they should not control (mass assignment) | High | `tests/exploits/f05-mass-assignment.test.ts` |
-| F-06 | Fake "payment received" messages are accepted | High | `tests/exploits/f06-webhook-forgery.test.ts` |
-| F-07 | Secrets are stored in the git repository | High | `tests/exploits/f07-secrets-in-git.test.ts` |
-| F-08 | Any website can read a logged-in user's data | High | `tests/exploits/f08-cross-origin.test.ts` |
-| F-09 | Unlimited password guessing on login | Medium | `tests/exploits/f09-login-brute-force.test.ts` |
-| F-10 | The server accepts any input the form would reject | Medium | `tests/exploits/f10-input-validation.test.ts` |
-| F-11 | Error messages reveal internal details | Medium | `tests/exploits/f11-error-leak.test.ts` |
-| F-12 | Money is calculated with rounding errors | Medium | `tests/exploits/f12-float-money.test.ts` |
-| F-13 | Creating invoices fails after a delete or under load | Medium | `tests/exploits/f13-invoice-numbering.test.ts` |
+| ID | Finding | Severity | Exploit test | Status |
+|----|---------|----------|--------------|--------|
+| F-01 | SQL injection in invoice search | Critical | `tests/exploits/f01-sql-injection.test.ts` | Fixed in `ec6cc2f` |
+| F-02 | Login sessions can be forged with a default secret | Critical | `tests/exploits/f02-forged-session.test.ts` | Fixed in `5062358` |
+| F-03 | Admin API key is published in the website's JavaScript | Critical | `tests/exploits/f03-admin-key-in-bundle.test.ts` | Fixed in `744ae2e` |
+| F-04 | Any user can read, change and delete any invoice (IDOR) | Critical | `tests/exploits/f04-idor.test.ts` | Fixed in `8965338` |
+| F-05 | Users can set fields they should not control (mass assignment) | High | `tests/exploits/f05-mass-assignment.test.ts` | Fixed in `be76340` |
+| F-06 | Fake "payment received" messages are accepted | High | `tests/exploits/f06-webhook-forgery.test.ts` | Fixed in `f081f7c` |
+| F-07 | Secrets are stored in the git repository | High | `tests/exploits/f07-secrets-in-git.test.ts` | Fixed in `6aa9f15` |
+| F-08 | Any website can read a logged-in user's data | High | `tests/exploits/f08-cross-origin.test.ts` | Fixed in `2f64f93` |
+| F-09 | Unlimited password guessing on login | Medium | `tests/exploits/f09-login-brute-force.test.ts` | Open |
+| F-10 | The server accepts any input the form would reject | Medium | `tests/exploits/f10-input-validation.test.ts` | Open |
+| F-11 | Error messages reveal internal details | Medium | `tests/exploits/f11-error-leak.test.ts` | Open |
+| F-12 | Money is calculated with rounding errors | Medium | `tests/exploits/f12-float-money.test.ts` | Open |
+| F-13 | Creating invoices fails after a delete or under load | Medium | `tests/exploits/f13-invoice-numbering.test.ts` | Open |
 
 ---
 
@@ -53,6 +53,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** use Prisma's query API (`where: { userId, OR: [{ clientName: { contains: q, mode: "insensitive" } }, { number: { contains: q, mode: "insensitive" } }] }`) or the parameterised `$queryRaw` tagged template. Ban `$queryRawUnsafe` and `$executeRawUnsafe` with a lint rule.
 
+**Status: fixed** in `ec6cc2f`. Search is a Prisma `findMany` filter (`contains`, `mode: "insensitive"`) scoped to the user; ESLint rejects any `*RawUnsafe` call.
+
 ### F-02 Login sessions can be forged with a default secret · Critical
 
 **Where:** `src/lib/auth.ts:7-9` falls back to `"dev-secret-change-me"` when `JWT_SECRET` is missing, and neither `.env` nor `docker-compose.yml` sets it.
@@ -64,6 +66,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 **Proof:** the test's forged token for a fresh victim returns the victim's profile from `/api/auth/me` (HTTP 200).
 
 **Fix:** remove the fallback and refuse to start without a `JWT_SECRET` of at least 32 random bytes; generate it per environment and keep it out of git. Re-read the role from the database instead of trusting the token. Rotate the secret on deploy, which also logs everyone out of tokens signed with the old one.
+
+**Status: fixed** in `5062358`. No fallback secret: the server exits at startup unless `JWT_SECRET` has at least 32 bytes (`src/instrumentation.ts`), and verification accepts only HS256. `npm run env:init` generates the secret per environment. The admin role is re-read from the database by the admin API (F-03).
 
 ### F-03 Admin API key is published in the website's JavaScript · Critical
 
@@ -77,6 +81,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** delete the admin key. Protect `/api/admin/*` with the user's session and a role check read from the database, and render the admin page on the server only for admins. Return an explicit list of fields (`select`) and never `passwordHash`. Rotate the leaked key.
 
+**Status: fixed** in `744ae2e`. The admin key is deleted from the code and `.env.example`, which also retires the leaked value. `/api/admin/users` requires a session whose user is `ADMIN` in the database (401 without a session, 403 for other users) and selects explicit fields without `passwordHash`. `.env*` is excluded from the Docker build context.
+
 ### F-04 Any user can read, change and delete any invoice (IDOR) · Critical
 
 **Where:** `src/app/api/invoices/[id]/route.ts:12, 32, 49`. `GET`, `PATCH` and `DELETE` check that someone is logged in, then load the invoice by `id` only. Invoice IDs are sequential numbers (1, 2, 3, ...).
@@ -88,6 +94,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 **Proof:** three tests fail: the attacker reads the victim's invoice (200 instead of 404), changes its client email, and deletes it.
 
 **Fix:** scope every query to the owner: `findFirst({ where: { id, userId: session.userId } })` and `updateMany`/`deleteMany` with the same condition, returning 404 when nothing matches. Add a shared helper so new routes cannot forget it. Consider non-sequential public IDs as defence in depth.
+
+**Status: fixed** in `8965338`. All three handlers filter through `ownInvoice()` (`id` and `userId`), using `findFirst`/`updateMany`/`deleteMany`, and return 404 for other users' invoices and malformed IDs.
 
 ### F-05 Users can set fields they should not control (mass assignment) · High
 
@@ -101,6 +109,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** validate every request body against an explicit schema (for example Zod) that lists only the fields a user may send, and build the Prisma `data` object from the validated fields. Status changes go through dedicated actions with allowed transitions; `total` is always computed on the server.
 
+**Status: fixed** in `be76340`. Each body is parsed with a zod schema (`src/lib/validation.ts`) that lists the allowed fields; the Prisma `data` is built from those fields only. New invoices start as `DRAFT`, `total` is computed on the server, and the only manual status change is `DRAFT` to `SENT` (409 otherwise).
+
 ### F-06 Fake "payment received" messages are accepted · High
 
 **Where:** `src/app/api/webhooks/payflow/route.ts:18-23`. The signature is only checked if the `x-payflow-signature` header is present.
@@ -112,6 +122,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 **Proof:** the unsigned request gets HTTP 200 and the invoice status becomes `PAID`.
 
 **Fix:** always require and verify the signature over the raw body (use the provider's test secret locally, never skip the check). Verify the timestamp to stop replays, store processed event IDs, and compare the paid amount and currency with the invoice before marking it paid.
+
+**Status: fixed** in `f081f7c`. The signature is always required (503 if no secret is configured), the event is validated, its ID is stored in `WebhookEvent` so a replay is not applied twice, and the amount must match the invoice total to the cent (422 otherwise). The simulated PayFlow signs the body only and sends no timestamp, so replays are stopped by the event-ID check rather than a timestamp window.
 
 ### F-07 Secrets are stored in the git repository · High
 
@@ -125,6 +137,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** restore `.env*` in `.gitignore`, commit a `.env.example` with placeholders, pass secrets at runtime (Docker secrets, the hosting provider's secret store), and rotate both secrets. Run Gitleaks in CI and as a pre-commit hook.
 
+**Status: fixed** in `6aa9f15`. `.env*` is ignored again (except `.env.example`), `.env` is removed from the index, and `npm run env:init` writes a local `.env` with fresh random secrets. Both leaked values are rotated: they remain in git history but no longer work (the admin key was later removed entirely, F-03). Gitleaks in CI is part of the reliability work.
+
 ### F-08 Any website can read a logged-in user's data · High
 
 **Where:** `src/proxy.ts:4-11` copies any request `Origin` into `Access-Control-Allow-Origin` with `Access-Control-Allow-Credentials: true`; `src/lib/auth.ts:59-77` sets the session cookie with `SameSite=None`.
@@ -136,6 +150,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 **Proof:** the header test shows the API allows `https://evil.example` with credentials. The browser test logs a victim into the app in Chromium, opens a page served from a different site, and that page reads the victim's invoices including the client name.
 
 **Fix:** allow only an explicit list of trusted origins (or none: the frontend is on the same origin), and set the cookie to `SameSite=Lax` (or `Strict`). Add CSRF protection for state-changing requests (origin check or token).
+
+**Status: fixed** in `2f64f93`. No CORS headers unless the origin is listed in `CORS_ALLOWED_ORIGINS`; the session cookie is `SameSite=Lax`; `POST`/`PATCH`/`DELETE` requests to `/api` with a foreign `Origin` are rejected with 403 (signed webhooks are exempt).
 
 ### F-09 Unlimited password guessing on login · Medium
 
@@ -229,12 +245,13 @@ Raw reports: `docs/scans/`.
 
 ## Reproducing the results
 
-The exploit suite was added after the `before` tag; the application code it attacks is unchanged since the tag (`git diff before -- src prisma Dockerfile docker-compose.yml .env` is empty).
+The exploit suite was added after the `before` tag; at the time of the audit the application code it attacks was unchanged since the tag. Fix commits are listed in the Status column above.
 
 ```bash
 npm ci && npx playwright install chromium
+npm run env:init                     # local .env with fresh secrets (not committed)
 npm test                             # normal tests: all pass
-npm run test:exploits                # exploit suite: every test fails on `before`
+npm run test:exploits                # exploit suite: every test fails on `before`, passes once fixed
 ```
 
 Both commands start the app with `docker compose up -d --build --wait` (app on <http://localhost:3410>). To attack a build made from the tag itself, start it from a checkout of `before` and run the suite from this branch with `SKIP_COMPOSE=1 npm run test:exploits`.
