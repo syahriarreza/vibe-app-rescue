@@ -3,11 +3,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createSessionToken, setSessionCookie } from "@/lib/auth";
 import { handleApiError } from "@/lib/api";
+import { parseBody, registerSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { password, ...profile } = body;
+    const { data, error } = parseBody(registerSchema, await req.json());
+    if (error) return error;
+    const { password, ...profile } = data;
 
     if (!profile.email || !password) {
       return NextResponse.json(
@@ -28,7 +30,9 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.create({
       data: {
-        ...profile,
+        name: profile.name,
+        email: profile.email,
+        companyName: profile.companyName || null,
         passwordHash: await bcrypt.hash(password, 10),
       },
     });

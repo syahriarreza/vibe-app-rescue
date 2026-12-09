@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { handleApiError, notFound, unauthorized } from "@/lib/api";
 import { ownInvoice } from "@/lib/invoices";
+import { parseBody, updateInvoiceSchema } from "@/lib/validation";
 
 export async function GET(req: Request, ctx: RouteContext<"/api/invoices/[id]">) {
   try {
@@ -27,10 +28,21 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/invoices/[id]"
 
     const where = ownInvoice(session, (await ctx.params).id);
     if (!where) return notFound("Invoice");
-    const data = await req.json();
+    const { data, error } = parseBody(updateInvoiceSchema, await req.json());
+    if (error) return error;
+    const { dueDate, status, ...fields } = data;
 
-    const { count } = await prisma.invoice.updateMany({ where, data });
-    if (count === 0) return notFound("Invoice");
+    // Marking as sent is only allowed from DRAFT, so a paid invoice cannot be reopened.
+    const { count } = await prisma.invoice.updateMany({
+      where: status ? { ...where, status: "DRAFT" } : where,
+      data: { ...fields, ...(dueDate && { dueDate: new Date(dueDate) }), ...(status && { status }) },
+    });
+    if (count === 0) {
+      const exists = await prisma.invoice.count({ where });
+      return exists
+        ? NextResponse.json({ error: "Only a draft invoice can be marked as sent" }, { status: 409 })
+        : notFound("Invoice");
+    }
     const invoice = await prisma.invoice.findFirst({ where, include: { items: true } });
     return NextResponse.json(invoice);
   } catch (error) {

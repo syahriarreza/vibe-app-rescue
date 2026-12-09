@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { handleApiError, unauthorized } from "@/lib/api";
 import { calculateTotal, nextInvoiceNumber } from "@/lib/invoices";
+import { createInvoiceSchema, parseBody } from "@/lib/validation";
 
 export async function GET(req: Request) {
   try {
@@ -35,11 +36,16 @@ export async function POST(req: Request) {
     const session = await getSession(req);
     if (!session) return unauthorized();
 
-    const { items = [], dueDate, ...invoice } = await req.json();
+    const { data, error } = parseBody(createInvoiceSchema, await req.json());
+    if (error) return error;
+    const { items, dueDate, clientName, clientEmail, notes } = data;
 
+    // Status starts as DRAFT and the total is computed here; neither comes from the client.
     const created = await prisma.invoice.create({
       data: {
-        ...invoice,
+        clientName,
+        clientEmail,
+        notes,
         number: await nextInvoiceNumber(session.userId),
         dueDate: new Date(dueDate),
         total: calculateTotal(items),
