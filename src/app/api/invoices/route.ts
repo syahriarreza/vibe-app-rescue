@@ -11,20 +11,17 @@ export async function GET(req: Request) {
 
     const q = new URL(req.url).searchParams.get("q")?.trim();
 
-    if (q) {
-      // Search invoice number and client name in one case-insensitive query
-      const invoices = await prisma.$queryRawUnsafe(`
-        SELECT id, number, "clientName", "clientEmail", status, total, "dueDate", "createdAt"
-        FROM "Invoice"
-        WHERE "userId" = ${session.userId}
-          AND ("clientName" ILIKE '%${q}%' OR number ILIKE '%${q}%')
-        ORDER BY "createdAt" DESC
-      `);
-      return NextResponse.json(invoices);
-    }
-
+    // Search is a filter on the user's own invoices; Prisma parameterises the values.
     const invoices = await prisma.invoice.findMany({
-      where: { userId: session.userId },
+      where: {
+        userId: session.userId,
+        ...(q && {
+          OR: [
+            { clientName: { contains: q, mode: "insensitive" } },
+            { number: { contains: q, mode: "insensitive" } },
+          ],
+        }),
+      },
       orderBy: { createdAt: "desc" },
     });
     return NextResponse.json(invoices);
