@@ -64,3 +64,14 @@ model WebhookEvent {
   type       String
   receivedAt DateTime @default(now())
 }
+
+/// Failed logins, kept for the rate-limit window. Stored in the database so the limit holds
+/// across app instances and restarts (F-09).
+model LoginFailure {
+  id        Int      @id @default(autoincrement())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+  @@index([createdAt])
+}
