@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { prisma } from "@/lib/db";
 import { log } from "@/lib/log";
 
@@ -7,6 +7,7 @@ import { log } from "@/lib/log";
  * by load balancers; it reveals nothing beyond up/down.
  */
 export async function GET() {
+  await connection(); // always evaluated per request, never prerendered at build time
   try {
     await prisma.$queryRaw`SELECT 1`;
     return NextResponse.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
