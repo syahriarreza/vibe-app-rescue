@@ -72,9 +72,8 @@ export function setSessionCookie(res: NextResponse, token: string) {
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: true,
-    // SameSite=None so the session also works when the app is embedded
-    // (editor preview iframe, customer portal widget).
-    sameSite: "none",
+    // Lax: the browser does not send the session on requests started by other sites (F-08).
+    sameSite: "lax",
     path: "/",
     maxAge: SESSION_MAX_AGE,
   });
@@ -84,7 +83,7 @@ export function clearSessionCookie(res: NextResponse) {
   res.cookies.set(SESSION_COOKIE, "", {
     httpOnly: true,
     secure: true,
-    sameSite: "none",
+    sameSite: "lax",
     path: "/",
     maxAge: 0,
   });
