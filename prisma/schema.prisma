@@ -19,14 +19,16 @@ enum InvoiceStatus {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  email        String    @unique
-  name         String
-  passwordHash String
-  role         Role      @default(USER)
-  companyName  String?
-  createdAt    DateTime  @default(now())
-  invoices     Invoice[]
+  id                Int       @id @default(autoincrement())
+  email             String    @unique
+  name              String
+  passwordHash      String
+  role              Role      @default(USER)
+  companyName       String?
+  /// Last invoice number issued; only ever incremented, so numbers are never reused (F-13).
+  lastInvoiceNumber Int       @default(0)
+  createdAt         DateTime  @default(now())
+  invoices          Invoice[]
 }
 
 model Invoice {

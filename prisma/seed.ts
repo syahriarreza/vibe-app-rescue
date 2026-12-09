@@ -90,7 +90,11 @@ async function main() {
     const user = await prisma.user.upsert({
       where: { email: profile.email },
       update: {},
-      create: { ...profile, passwordHash: await bcrypt.hash(password, 10) },
+      create: {
+        ...profile,
+        passwordHash: await bcrypt.hash(password, 10),
+        lastInvoiceNumber: invoices.length,
+      },
     });
 
     for (const { dueInDays, items, ...invoice } of invoices) {
