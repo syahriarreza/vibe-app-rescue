@@ -1,7 +1,7 @@
 # Multi-stage build: dependencies and build tools stay in the build stages, the runtime image
 # holds only the standalone server and runs as the unprivileged `node` user.
 
-FROM node:22-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
@@ -18,7 +18,7 @@ FROM builder AS migrate
 USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
