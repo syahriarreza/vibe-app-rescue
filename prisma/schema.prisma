@@ -57,3 +57,10 @@ model InvoiceItem {
   invoiceId   Int
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 }
+
+/// PayFlow events already processed, so a replayed event is not applied twice (F-06).
+model WebhookEvent {
+  id         String   @id
+  type       String
+  receivedAt DateTime @default(now())
+}

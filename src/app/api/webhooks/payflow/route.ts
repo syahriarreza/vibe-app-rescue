@@ -1,35 +1,62 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { handleApiError } from "@/lib/api";
 import { SIGNATURE_HEADER, verifySignature } from "@/lib/webhook";
 
-type PayflowEvent = {
-  id: string;
-  type: "payment.succeeded" | "payment.failed";
-  data: { invoiceId: number; amount: number };
-};
+const eventSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(["payment.succeeded", "payment.failed"]),
+  data: z.object({ invoiceId: z.number().int().positive(), amount: z.number() }),
+});
+
+const toCents = (amount: number) => Math.round(amount * 100);
 
 export async function POST(req: Request) {
   try {
+    const secret = process.env.PAYFLOW_WEBHOOK_SECRET;
+    if (!secret) {
+      console.error("[webhook] PAYFLOW_WEBHOOK_SECRET is not set; rejecting all events");
+      return NextResponse.json({ error: "Webhook not configured" }, { status: 503 });
+    }
+
+    // Every event must be signed, including test events: use PayFlow's test secret locally.
     const rawBody = await req.text();
     const signature = req.headers.get(SIGNATURE_HEADER);
-
-    // PayFlow sandbox test events are sent unsigned, so only verify when a signature is present
-    if (
-      signature &&
-      !verifySignature(rawBody, signature, process.env.PAYFLOW_WEBHOOK_SECRET ?? "")
-    ) {
+    if (!signature || !verifySignature(rawBody, signature, secret)) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
-    const event = JSON.parse(rawBody) as PayflowEvent;
+    const parsed = eventSchema.safeParse(JSON.parse(rawBody));
+    if (!parsed.success) return NextResponse.json({ error: "Invalid event" }, { status: 400 });
+    const event = parsed.data;
+
+    if (await prisma.webhookEvent.findUnique({ where: { id: event.id } })) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
 
     if (event.type === "payment.succeeded") {
-      await prisma.invoice.update({
-        where: { id: Number(event.data.invoiceId) },
-        data: { status: "PAID", paidAt: new Date() },
+      const invoice = await prisma.invoice.findUnique({
+        where: { id: event.data.invoiceId },
+        select: { total: true },
       });
+      if (!invoice) return NextResponse.json({ error: "Unknown invoice" }, { status: 404 });
+      if (toCents(event.data.amount) !== toCents(invoice.total)) {
+        console.warn(`[webhook] event ${event.id}: amount does not match invoice ${event.data.invoiceId}`);
+        return NextResponse.json({ error: "Amount does not match the invoice total" }, { status: 422 });
+      }
     }
+
+    // Record the event ID and apply it atomically: a concurrent replay fails on the primary key and changes nothing.
+    await prisma.$transaction(async (tx) => {
+      await tx.webhookEvent.create({ data: { id: event.id, type: event.type } });
+      if (event.type === "payment.succeeded") {
+        await tx.invoice.updateMany({
+          where: { id: event.data.invoiceId, status: { not: "PAID" } },
+          data: { status: "PAID", paidAt: new Date() },
+        });
+      }
+    });
 
     return NextResponse.json({ received: true });
   } catch (error) {
