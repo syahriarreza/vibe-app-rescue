@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "db:seed": "prisma db seed",
     "postinstall": "prisma generate",
-    "test:exploits": "vitest run --config vitest.exploits.config.ts"
+    "test:exploits": "vitest run --config vitest.exploits.config.ts",
+    "env:init": "node scripts/init-env.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (.env is needed by the Docker build for NEXT_PUBLIC_ vars)
-.env*.local
+# env files: secrets stay out of git (F-07); .env.example documents the variables
+.env*
+!.env.example
 
 # vercel
 .vercel

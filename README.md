@@ -14,9 +14,10 @@ Next.js 16 (App Router, Route Handlers, `proxy.ts`) · React 19 · TypeScript ·
 
 ## Run it locally
 
-Requirements: Docker with Compose v2. Node.js 22 only for the tests.
+Requirements: Docker with Compose v2 and Node.js 22.
 
 ```bash
+npm run env:init        # creates .env from .env.example with fresh random secrets (never committed)
 docker compose up -d --wait
 ```
 
