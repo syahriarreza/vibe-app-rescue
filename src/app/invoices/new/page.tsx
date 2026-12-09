@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { describeError } from "@/lib/describe-error";
 import { calculateTotal, formatMoney, type LineItemInput } from "@/lib/money";
 
 const emptyItem: LineItemInput = { description: "", quantity: 1, unitPrice: 0 };
@@ -35,7 +36,7 @@ export default function NewInvoicePage() {
     setSaving(false);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Could not create invoice");
+      setError(describeError(data));
       return;
     }
     const invoice = await res.json();

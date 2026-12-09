@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { describeError } from "@/lib/describe-error";
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     setLoading(false);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Something went wrong");
+      setError(describeError(data));
       return;
     }
     router.push("/invoices");
@@ -40,7 +41,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           </>
         )}
         <Field label="Email" name="email" type="email" required />
-        <Field label="Password" name="password" type="password" required minLength={isRegister ? 8 : undefined} />
+        <Field label="Password" name="password" type="password" required minLength={isRegister ? 12 : undefined} />
         {error && (
           <p role="alert" className="text-sm text-red-600">
             {error}

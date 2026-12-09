@@ -11,13 +11,6 @@ export async function POST(req: Request) {
     if (error) return error;
     const { password, ...profile } = data;
 
-    if (!profile.email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required" },
-        { status: 400 }
-      );
-    }
-
     const existing = await prisma.user.findUnique({
       where: { email: profile.email },
     });
