@@ -1,0 +1,6 @@
+# Known leaks kept on purpose: the values committed in the `before` version (F-07) and quoted in
+# the audit evidence. All of them were rotated or deleted in the fix commits and no longer work
+# (proved by tests/exploits/f07-secrets-in-git.test.ts). Any other finding fails CI.
+60e1e1e087cbab086f16e13217ab4f39ff5054f2:.env:generic-api-key:4
+60e1e1e087cbab086f16e13217ab4f39ff5054f2:.env:generic-api-key:7
+4112d567b1055fd541366f557c31f04b5f826c51:docs/evidence/exploits-before.txt:generic-api-key:138
