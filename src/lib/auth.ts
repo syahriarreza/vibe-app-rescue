@@ -4,9 +4,21 @@ import type { NextResponse } from "next/server";
 export const SESSION_COOKIE = "session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
-const secret = new TextEncoder().encode(
-  process.env.JWT_SECRET || "dev-secret-change-me"
-);
+const MIN_SECRET_BYTES = 32;
+let secret: Uint8Array | undefined;
+
+/**
+ * The key that signs session tokens. There is no fallback: without a strong JWT_SECRET
+ * the app refuses to start (see src/instrumentation.ts) instead of using a guessable default.
+ */
+export function getJwtSecret(): Uint8Array {
+  if (secret) return secret;
+  const value = new TextEncoder().encode(process.env.JWT_SECRET ?? "");
+  if (value.length < MIN_SECRET_BYTES) {
+    throw new Error(`JWT_SECRET must be set to at least ${MIN_SECRET_BYTES} bytes of random data`);
+  }
+  return (secret = value);
+}
 
 export type Session = {
   userId: number;
@@ -24,12 +36,13 @@ export async function createSessionToken(user: {
     .setSubject(String(user.id))
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secret);
+    .sign(getJwtSecret());
 }
 
 export async function verifySessionToken(token: string): Promise<Session | null> {
+  const key = getJwtSecret();
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"] });
     return {
       userId: Number(payload.sub),
       email: payload.email as string,

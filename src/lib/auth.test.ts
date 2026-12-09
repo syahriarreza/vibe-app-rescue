@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createSessionToken, getSession, verifySessionToken } from "./auth";
 
 const user = { id: 7, email: "alice@example.com", role: "USER" as const };
@@ -32,5 +32,19 @@ describe("session tokens", () => {
 
   it("returns null without credentials", async () => {
     expect(await getSession(new Request("http://localhost/api/auth/me"))).toBeNull();
+  });
+});
+
+describe("signing key", () => {
+  it.each([["missing", ""], ["too short", "dev-secret-change-me"]])("refuses a %s JWT_SECRET", async (_label, value) => {
+    vi.resetModules();
+    vi.stubEnv("JWT_SECRET", value);
+    try {
+      const { getJwtSecret, createSessionToken: sign } = await import("./auth");
+      expect(() => getJwtSecret()).toThrow(/JWT_SECRET/);
+      await expect(sign(user)).rejects.toThrow(/JWT_SECRET/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

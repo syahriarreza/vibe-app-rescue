@@ -8,5 +8,6 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     environment: "node",
+    env: { JWT_SECRET: "unit-test-only-secret-at-least-32-bytes-long" },
   },
 });
