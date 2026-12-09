@@ -7,6 +7,7 @@
 | **Scope** | Web app and API (`src/`), database schema and seed (`prisma/`), configuration (`.env`, `.gitignore`, `Dockerfile`, `docker-compose.yml`, `.npmrc`), git history, dependencies |
 | **Method** | Manual code review, attacks against the running app over HTTP and in a real browser, automated scanners (npm audit, Semgrep, Gitleaks) |
 | **Result** | 13 findings: 4 critical, 4 high, 5 medium. Every finding is proven by an automated attack test. |
+| **Status** | All 13 fixed on `main`, each in its own commit (Status column below). The 25 exploit tests that fail on `before` pass on `main` and run in CI. |
 
 ## Executive summary
 
@@ -33,11 +34,11 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 | F-06 | Fake "payment received" messages are accepted | High | `tests/exploits/f06-webhook-forgery.test.ts` | Fixed in `f081f7c` |
 | F-07 | Secrets are stored in the git repository | High | `tests/exploits/f07-secrets-in-git.test.ts` | Fixed in `6aa9f15` |
 | F-08 | Any website can read a logged-in user's data | High | `tests/exploits/f08-cross-origin.test.ts` | Fixed in `2f64f93` |
-| F-09 | Unlimited password guessing on login | Medium | `tests/exploits/f09-login-brute-force.test.ts` | Open |
-| F-10 | The server accepts any input the form would reject | Medium | `tests/exploits/f10-input-validation.test.ts` | Open |
-| F-11 | Error messages reveal internal details | Medium | `tests/exploits/f11-error-leak.test.ts` | Open |
-| F-12 | Money is calculated with rounding errors | Medium | `tests/exploits/f12-float-money.test.ts` | Open |
-| F-13 | Creating invoices fails after a delete or under load | Medium | `tests/exploits/f13-invoice-numbering.test.ts` | Open |
+| F-09 | Unlimited password guessing on login | Medium | `tests/exploits/f09-login-brute-force.test.ts` | Fixed in `ad23afb` |
+| F-10 | The server accepts any input the form would reject | Medium | `tests/exploits/f10-input-validation.test.ts` | Fixed in `8bff00b` |
+| F-11 | Error messages reveal internal details | Medium | `tests/exploits/f11-error-leak.test.ts` | Fixed in `cd65d25` |
+| F-12 | Money is calculated with rounding errors | Medium | `tests/exploits/f12-float-money.test.ts` | Fixed in `1343d9d` |
+| F-13 | Creating invoices fails after a delete or under load | Medium | `tests/exploits/f13-invoice-numbering.test.ts` | Fixed in `bf6445c` |
 
 ---
 
@@ -137,7 +138,7 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** restore `.env*` in `.gitignore`, commit a `.env.example` with placeholders, pass secrets at runtime (Docker secrets, the hosting provider's secret store), and rotate both secrets. Run Gitleaks in CI and as a pre-commit hook.
 
-**Status: fixed** in `6aa9f15`. `.env*` is ignored again (except `.env.example`), `.env` is removed from the index, and `npm run env:init` writes a local `.env` with fresh random secrets. Both leaked values are rotated: they remain in git history but no longer work (the admin key was later removed entirely, F-03). Gitleaks in CI is part of the reliability work.
+**Status: fixed** in `6aa9f15`. `.env*` is ignored again (except `.env.example`), `.env` is removed from the index, and `npm run env:init` writes a local `.env` with fresh random secrets. Both leaked values are rotated: they remain in git history but no longer work (the admin key was later removed entirely, F-03). Gitleaks scans the full history in CI (`f813c44`).
 
 ### F-08 Any website can read a logged-in user's data · High
 
@@ -165,6 +166,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** rate-limit login per IP and per account (for example 5 failures per 15 minutes per account, with a store that works across instances such as Redis or the database), return 429 with `Retry-After`, and log repeated failures. Add the same to registration.
 
+**Status: fixed** in `ad23afb`. Failed logins are stored in Postgres (`LoginFailure`, so the limit holds across instances and restarts) and counted in a 15-minute window per account and IP (5), per account (20) and per IP (100). Over a limit the API returns 429 with `Retry-After`, even for the correct password; failures and throttling are logged as JSON. The client IP is the right-most `X-Forwarded-For` entry, so production must run behind a proxy that sets it (see `compose.prod.yml`); the per-account limit does not depend on the IP. **Accepted:** registration is not rate-limited in the app, because the test suites create dozens of accounts per run; in production limit sign-ups at the reverse proxy or WAF, or add a CAPTCHA.
+
 ### F-10 The server accepts any input the form would reject · Medium
 
 **Where:** all API routes. The checks (`required`, `type="email"`, `min`, `minLength`) exist only in the browser forms in `src/components/AuthForm.tsx` and `src/app/invoices/new/page.tsx`.
@@ -176,6 +179,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 **Proof:** four tests fail; each request is accepted with 201.
 
 **Fix:** validate on the server with one schema per endpoint (shared with the form where possible): positive quantities, non-negative prices with two decimals, valid email, length limits, real dates, a minimum password length of 12. Reject with 400 and field-level messages. Limit request body size.
+
+**Status: fixed** in `8bff00b`. The zod schemas enforce valid emails, trimmed non-empty text with length limits, ISO dates, 1 to 100 line items, positive quantities and non-negative prices with at most two decimals, and passwords of 12 to 72 bytes (bcrypt ignores the rest). Errors are 400 with a message per field, shown by the forms. Bodies over 1 MB are refused with 413 while streaming.
 
 ### F-11 Error messages reveal internal details · Medium
 
@@ -189,6 +194,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** return a generic message and a request ID for unexpected errors (`500 {"error":"Something went wrong","requestId":"..."}`), log the details on the server only, and return 400 for invalid input (F-10).
 
+**Status: fixed** in `cd65d25`. Unexpected errors return `500 {"error":"Something went wrong","requestId":"..."}`; the message and stack go to a structured JSON log line with the same request ID. Invalid JSON is a 400.
+
 ### F-12 Money is calculated with rounding errors · Medium
 
 **Where:** `prisma/schema.prisma:40, 55-56` store amounts as `Float`; `src/lib/money.ts:8` adds them without rounding.
@@ -200,6 +207,8 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 **Proof:** the API returns `total: 30.299999999999997` for that invoice.
 
 **Fix:** store money as integer cents or `Decimal(12, 2)`, do the arithmetic in cents (or with a decimal library), and migrate existing rows by rounding to two decimals.
+
+**Status: fixed** in `1343d9d`. `total` and `unitPrice` are `DECIMAL(12,2)`, `quantity` is `DECIMAL(10,2)`; the migration rounds existing rows to the cent. Totals are computed in integer cents (BigInt for quantity times price), totals that do not fit the column are rejected with 400, and the API returns plain JSON numbers (`30.3`).
 
 ### F-13 Creating invoices fails after a delete or under load · Medium
 
@@ -213,9 +222,11 @@ Invoice Tracker works well in a demo, but in its current state it should not hol
 
 **Fix:** keep a per-user counter that is incremented atomically in the same transaction as the insert (`UPDATE ... SET next_number = next_number + 1 RETURNING`), never reuse numbers (many tax rules require gap-free or at least non-repeating numbering), and use soft delete or "void" for issued invoices.
 
+**Status: fixed** in `bf6445c`. Each user has `lastInvoiceNumber`, incremented with `UPDATE ... RETURNING` in the same transaction as the insert, so concurrent creates are serialised on the user's row and numbers are never reused. The migration starts each counter at the user's highest existing number. **Not changed:** issued invoices can still be deleted; where tax rules require it, replace delete with a "void" status for `SENT`/`PAID` invoices.
+
 ## Automated scanner results
 
-Scanners were run against a clean checkout of tag `before` (Gitleaks: the git history up to `before`).
+Scanners were run against a clean checkout of tag `before` (Gitleaks: the git history up to `before`). The results after the fixes are in [After the fixes](#after-the-fixes).
 
 | Tool | Version | Command | Result |
 |------|---------|---------|--------|
@@ -236,12 +247,42 @@ Raw reports: `docs/scans/`.
 | Container runs as root | Low on its own, but raises the impact of any code execution bug. | Multi-stage build with `output: "standalone"`, run as the `node` user. |
 | No minimum release age in `.npmrc` | Supply-chain hygiene: a freshly published malicious version could be installed when dependencies are updated. | Add the minimum release age setting Semgrep suggests (`min-release-age = 7`) if the team's npm version supports it, install with `npm ci` from the lockfile, and let Dependabot or Renovate propose updates with a cooldown. |
 
+### After the fixes
+
+Same tools, versions and rule sets, run against a clean clone of `main` at `f813c44` (the only later code change, `8dd085f`, touches the health route). Raw reports: `docs/scans/after/`.
+
+| Tool | Before (`before`) | After (`main`) |
+|------|-------------------|----------------|
+| npm audit | 3 high (`effect` ReDoS) | 0 vulnerabilities |
+| Semgrep (265 rules; one more than before because the repo now has workflow files) | 2: `missing-user`, `npm-missing-minimum-release-age` | 1: `npm-missing-minimum-release-age` (accepted, see below) |
+| Gitleaks, git history | 2 leaks in `.env` (history up to `before`) | Full history up to `main`: the same 2 values in the `before` commit, plus the old admin key quoted in `docs/evidence/exploits-before.txt`. All 3 are rotated or deleted and proven useless by the F-07 tests; they are listed in `.gitleaksignore`, so CI fails on any new leak and reports 0 today. |
+| Gitleaks, public JS bundle | 1 leak (admin key) | 0 |
+
+Status of the scanner-only items:
+
+| Item | Status |
+|------|--------|
+| `effect` ReDoS advisory | Fixed in `2eaeed7`: `overrides` pins `effect` to 3.22.6, and the Prisma CLI moved to `devDependencies`. Migrations run in a separate one-shot container (`15f6dfd`). |
+| Container runs as root | Fixed in `15f6dfd`: multi-stage build, the runtime image holds only the standalone server and runs as `node`. |
+| No minimum release age in `.npmrc` | **Accepted.** npm 10.9 (bundled with Node 22) has no minimum release age setting, so adding the line would only print warnings and protect nothing. Mitigation: `npm ci` installs exactly the reviewed lockfile, and Dependabot proposes updates only after a 7-day cooldown (`.github/dependabot.yml`). Revisit when the project moves to an npm version that supports it. |
+
 ## Other observations (not scored)
 
-- Migrations and the demo seed run on every container start; seeded demo accounts with published passwords exist in every environment.
-- No security headers (Content-Security-Policy, HSTS, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`).
-- Sessions last 7 days and cannot be revoked; logout only deletes the cookie in the browser.
-- The health check does not distinguish a starting app from a broken one; there is no structured logging or error tracking.
+| Observation | Status |
+|-------------|--------|
+| Migrations and the demo seed run on every container start; seeded demo accounts with published passwords exist in every environment. | Fixed in `15f6dfd`: migrations run in a one-shot `migrate` container before the app; the seed runs only in the demo stack (`docker-compose.yml`), never in `compose.prod.yml`. |
+| No security headers (Content-Security-Policy, HSTS, `X-Frame-Options`/`frame-ancestors`, `Referrer-Policy`). | Fixed in `d57a048`: `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS, no `X-Powered-By`. **Accepted:** no `script-src` CSP yet; it needs per-request nonces in Next.js and is the next hardening step. |
+| Sessions last 7 days and cannot be revoked; logout only deletes the cookie in the browser. | **Accepted, not changed.** Rotating `JWT_SECRET` logs everyone out. Per-session revocation needs a session table or a token version per user; recommended before handling high-value accounts. |
+| The health check does not distinguish a starting app from a broken one; there is no structured logging or error tracking. | Fixed in `cd65d25`, `d57a048` and `8dd085f`: JSON log lines with request IDs for errors, failed logins and webhook problems; `/api/health` is a request-time readiness check (200 only with a database connection) used by the image `HEALTHCHECK`. Error tracking (Sentry or similar) is left to the hosting setup. |
+
+## Production setup
+
+| Piece | Where |
+|-------|-------|
+| Runtime image | `Dockerfile` stage `runner`: Next.js standalone server, user `node`, `HEALTHCHECK` on `/api/health` |
+| Migrations | `Dockerfile` stage `migrate`, run once by the `migrate` service before the app starts |
+| Production compose | `compose.prod.yml`: secrets required from the environment, no seed, app bound to `127.0.0.1` behind a TLS proxy, read-only filesystem, all capabilities dropped, `no-new-privileges` |
+| CI | `.github/workflows/ci.yml`: lint, typecheck, unit tests, `npm audit`, actionlint, Gitleaks over the full history, Docker Compose stack with the end-to-end tests and the exploit suite. Actions pinned by commit SHA. |
 
 ## Reproducing the results
 
@@ -256,4 +297,11 @@ npm run test:exploits                # exploit suite: every test fails on `befor
 
 Both commands start the app with `docker compose up -d --build --wait` (app on <http://localhost:3410>). To attack a build made from the tag itself, start it from a checkout of `before` and run the suite from this branch with `SKIP_COMPOSE=1 npm run test:exploits`.
 
-The exploit suite asserts the safe behaviour, so each test fails while its finding is open and passes once it is fixed. The tests create their own accounts and do not touch the demo data. Output of the run on `before`: `docs/evidence/exploits-before.txt`.
+The exploit suite asserts the safe behaviour, so each test fails while its finding is open and passes once it is fixed. The tests create their own accounts and do not touch the demo data. Output of the run on `before`: `docs/evidence/exploits-before.txt` (25 failed); on `main`: `docs/evidence/exploits-after.txt` (25 passed).
+
+Production configuration check:
+
+```bash
+docker compose -f compose.prod.yml --env-file /path/to/prod.env up -d --build --wait
+curl -i http://127.0.0.1:3420/api/health   # 200 {"status":"ok"}
+```
