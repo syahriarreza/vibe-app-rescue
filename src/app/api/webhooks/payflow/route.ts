@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { handleApiError } from "@/lib/api";
 import { log } from "@/lib/log";
+import { toCents } from "@/lib/money";
 import { SIGNATURE_HEADER, verifySignature } from "@/lib/webhook";
 
 const eventSchema = z.object({
@@ -10,8 +11,6 @@ const eventSchema = z.object({
   type: z.enum(["payment.succeeded", "payment.failed"]),
   data: z.object({ invoiceId: z.number().int().positive(), amount: z.number() }),
 });
-
-const toCents = (amount: number) => Math.round(amount * 100);
 
 export async function POST(req: Request) {
   try {
@@ -48,7 +47,7 @@ export async function POST(req: Request) {
         select: { total: true },
       });
       if (!invoice) return NextResponse.json({ error: "Unknown invoice" }, { status: 404 });
-      if (toCents(event.data.amount) !== toCents(invoice.total)) {
+      if (toCents(event.data.amount) !== toCents(invoice.total.toNumber())) {
         log("warn", "webhook amount does not match invoice total", {
           eventId: event.id,
           invoiceId: event.data.invoiceId,

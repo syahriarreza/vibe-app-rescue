@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { handleApiError, unauthorized } from "@/lib/api";
-import { calculateTotal, nextInvoiceNumber } from "@/lib/invoices";
+import { calculateTotal, invoiceJson, nextInvoiceNumber } from "@/lib/invoices";
 import { createInvoiceSchema, parseBody } from "@/lib/validation";
 
 export async function GET(req: Request) {
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
       },
       orderBy: { createdAt: "desc" },
     });
-    return NextResponse.json(invoices);
+    return NextResponse.json(invoices.map(invoiceJson));
   } catch (error) {
     return handleApiError(error);
   }
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
       include: { items: true },
     });
 
-    return NextResponse.json(created, { status: 201 });
+    return NextResponse.json(invoiceJson(created), { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }

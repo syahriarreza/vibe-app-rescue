@@ -20,3 +20,23 @@ export function ownInvoice(session: Session, rawId: string) {
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   return { id, userId: session.userId };
 }
+
+type Money = { toNumber(): number };
+
+/**
+ * Prisma returns DECIMAL columns as Decimal objects. The API sends them as JSON numbers; values
+ * with two decimals survive that exactly (30.3 serialises as 30.3).
+ */
+export function invoiceJson<T extends { total: Money; items?: { quantity: Money; unitPrice: Money }[] }>(invoice: T) {
+  return {
+    ...invoice,
+    total: invoice.total.toNumber(),
+    ...(invoice.items && {
+      items: invoice.items.map((item) => ({
+        ...item,
+        quantity: item.quantity.toNumber(),
+        unitPrice: item.unitPrice.toNumber(),
+      })),
+    }),
+  };
+}

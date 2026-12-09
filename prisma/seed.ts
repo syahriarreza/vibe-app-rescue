@@ -2,6 +2,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { calculateTotal } from "../src/lib/money";
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -93,7 +94,7 @@ async function main() {
     });
 
     for (const { dueInDays, items, ...invoice } of invoices) {
-      const total = items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
+      const total = calculateTotal(items);
       await prisma.invoice.upsert({
         where: { userId_number: { userId: user.id, number: invoice.number } },
         update: {},

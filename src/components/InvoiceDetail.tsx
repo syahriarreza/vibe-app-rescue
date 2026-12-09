@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, lineTotal } from "@/lib/money";
 import type { Invoice } from "@/lib/types";
 
 export default function InvoiceDetail() {
@@ -82,7 +82,7 @@ export default function InvoiceDetail() {
               <td className="py-2">{item.description}</td>
               <td className="py-2 text-right">{item.quantity}</td>
               <td className="py-2 text-right">{formatMoney(item.unitPrice)}</td>
-              <td className="py-2 text-right">{formatMoney(item.quantity * item.unitPrice)}</td>
+              <td className="py-2 text-right">{formatMoney(lineTotal(item))}</td>
             </tr>
           ))}
         </tbody>

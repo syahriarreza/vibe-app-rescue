@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { calculateTotal } from "@/lib/money";
 
 /*
  * Request bodies are parsed with these schemas and only the parsed result is written to the
@@ -48,7 +49,12 @@ export const createInvoiceSchema = z.object({
   clientEmail: email,
   dueDate: isoDate,
   notes: z.string().max(2000, "Use at most 2000 characters").nullish(),
-  items: z.array(lineItemSchema).min(1, "Add at least one item").max(100, "Use at most 100 items"),
+  items: z
+    .array(lineItemSchema)
+    .min(1, "Add at least one item")
+    .max(100, "Use at most 100 items")
+    // The total column is DECIMAL(12, 2).
+    .refine((items) => calculateTotal(items) <= 9_999_999_999.99, "Invoice total is too large"),
 });
 
 export const updateInvoiceSchema = z.object({

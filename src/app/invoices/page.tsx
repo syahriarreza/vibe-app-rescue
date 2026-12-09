@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StatusBadge from "@/components/StatusBadge";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, sumMoney } from "@/lib/money";
 import type { Invoice } from "@/lib/types";
 
 export default function InvoicesPage() {
@@ -25,9 +25,7 @@ export default function InvoicesPage() {
     return () => clearTimeout(timeout);
   }, [query, router]);
 
-  const outstanding = (invoices ?? [])
-    .filter((i) => i.status !== "PAID")
-    .reduce((sum, i) => sum + i.total, 0);
+  const outstanding = sumMoney((invoices ?? []).filter((i) => i.status !== "PAID").map((i) => i.total));
 
   return (
     <div>

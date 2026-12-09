@@ -11,6 +11,24 @@ describe("calculateTotal", () => {
     ).toBe(2700);
   });
 
+  it("is exact to the cent", () => {
+    expect(
+      calculateTotal([
+        { description: "Domain renewal", quantity: 1, unitPrice: 10.1 },
+        { description: "Hosting", quantity: 1, unitPrice: 20.2 },
+      ])
+    ).toBe(30.3);
+    expect(calculateTotal([{ description: "x", quantity: 3, unitPrice: 0.1 }])).toBe(0.3);
+  });
+
+  it("rounds a fractional quantity half up to the cent", () => {
+    expect(calculateTotal([{ description: "Hours", quantity: 1.5, unitPrice: 33.33 }])).toBe(50);
+  });
+
+  it("keeps precision for large amounts", () => {
+    expect(calculateTotal([{ description: "x", quantity: 999_999.99, unitPrice: 9_999.99 }])).toBe(9_999_989_900);
+  });
+
   it("returns 0 for an invoice without items", () => {
     expect(calculateTotal([])).toBe(0);
   });

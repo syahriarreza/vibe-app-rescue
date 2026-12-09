@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { handleApiError, notFound, unauthorized } from "@/lib/api";
-import { ownInvoice } from "@/lib/invoices";
+import { invoiceJson, ownInvoice } from "@/lib/invoices";
 import { parseBody, updateInvoiceSchema } from "@/lib/validation";
 
 export async function GET(req: Request, ctx: RouteContext<"/api/invoices/[id]">) {
@@ -15,7 +15,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/invoices/[id]">)
     const invoice = await prisma.invoice.findFirst({ where, include: { items: true } });
     if (!invoice) return notFound("Invoice");
 
-    return NextResponse.json(invoice);
+    return NextResponse.json(invoiceJson(invoice));
   } catch (error) {
     return handleApiError(error);
   }
@@ -44,7 +44,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/invoices/[id]"
         : notFound("Invoice");
     }
     const invoice = await prisma.invoice.findFirst({ where, include: { items: true } });
-    return NextResponse.json(invoice);
+    return invoice ? NextResponse.json(invoiceJson(invoice)) : notFound("Invoice");
   } catch (error) {
     return handleApiError(error);
   }

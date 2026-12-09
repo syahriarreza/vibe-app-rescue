@@ -37,7 +37,7 @@ model Invoice {
   status      InvoiceStatus @default(DRAFT)
   dueDate     DateTime
   notes       String?
-  total       Float         @default(0)
+  total       Decimal       @default(0) @db.Decimal(12, 2)
   paidAt      DateTime?
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -52,8 +52,8 @@ model Invoice {
 model InvoiceItem {
   id          Int     @id @default(autoincrement())
   description String
-  quantity    Float
-  unitPrice   Float
+  quantity    Decimal @db.Decimal(10, 2)
+  unitPrice   Decimal @db.Decimal(12, 2)
   invoiceId   Int
   invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 }
