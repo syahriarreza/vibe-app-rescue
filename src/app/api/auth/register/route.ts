@@ -7,7 +7,7 @@ import { parseBody, registerSchema } from "@/lib/validation";
 
 export async function POST(req: Request) {
   try {
-    const { data, error } = parseBody(registerSchema, await req.json());
+    const { data, error } = await parseBody(registerSchema, req);
     if (error) return error;
     const { password, ...profile } = data;
 

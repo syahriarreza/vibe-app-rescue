@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     const session = await getSession(req);
     if (!session) return unauthorized();
 
-    const { data, error } = parseBody(createInvoiceSchema, await req.json());
+    const { data, error } = await parseBody(createInvoiceSchema, req);
     if (error) return error;
     const { items, dueDate, clientName, clientEmail, notes } = data;
 

@@ -6,7 +6,8 @@ export async function register() {
     getJwtSecret();
   } catch (error) {
     // Fail fast: a server without a signing key must not start (F-02).
-    console.error(`[startup] ${(error as Error).message}`);
+    const { log } = await import("@/lib/log");
+    log("error", "refusing to start", { error: (error as Error).message });
     process.exit(1);
   }
 }

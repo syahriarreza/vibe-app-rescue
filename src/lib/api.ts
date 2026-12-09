@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { log } from "@/lib/log";
 
 export function unauthorized() {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -12,16 +14,13 @@ export function notFound(what = "Resource") {
   return NextResponse.json({ error: `${what} not found` }, { status: 404 });
 }
 
-/** Central error handler so every route returns a consistent JSON error. */
+/**
+ * Central handler for unexpected errors. The client gets a generic message and a request ID;
+ * the details (message, stack, query) go to the server log under the same ID (F-11).
+ */
 export function handleApiError(error: unknown) {
-  console.error("[api] unhandled error", error);
+  const requestId = randomUUID();
   const err = error instanceof Error ? error : new Error(String(error));
-  return NextResponse.json(
-    {
-      error: err.message || "Internal Server Error",
-      // Include details to make debugging easier from the browser console
-      details: err.stack,
-    },
-    { status: 500 }
-  );
+  log("error", "unhandled API error", { requestId, error: err.message, stack: err.stack });
+  return NextResponse.json({ error: "Something went wrong", requestId }, { status: 500 });
 }

@@ -37,10 +37,27 @@ export const updateInvoiceSchema = z.object({
   status: z.literal("SENT").optional(),
 });
 
-/** Parses a request body; on failure returns a 400 response with one message per field. */
-export function parseBody<T extends z.ZodType>(schema: T, body: unknown) {
+export const loginSchema = z.object({
+  email: z.string(),
+  password: z.string(),
+});
+
+const badRequest = (error: string, fields?: Record<string, string>) =>
+  NextResponse.json({ error, ...(fields && { fields }) }, { status: 400 });
+
+/**
+ * Reads and validates a JSON request body. Invalid JSON and invalid fields are client errors
+ * (400 with one message per field), never a 500 with internals (F-11).
+ */
+export async function parseBody<T extends z.ZodType>(schema: T, req: Request) {
+  let body: unknown;
+  try {
+    body = JSON.parse(await req.text());
+  } catch {
+    return { error: badRequest("Request body must be valid JSON") };
+  }
   const result = schema.safeParse(body);
   if (result.success) return { data: result.data as z.output<T> };
   const fields = Object.fromEntries(result.error.issues.map((i) => [i.path.join(".") || "body", i.message]));
-  return { error: NextResponse.json({ error: "Invalid request", fields }, { status: 400 }) };
+  return { error: badRequest("Invalid request", fields) };
 }

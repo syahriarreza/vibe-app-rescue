@@ -28,7 +28,7 @@ export async function PATCH(req: Request, ctx: RouteContext<"/api/invoices/[id]"
 
     const where = ownInvoice(session, (await ctx.params).id);
     if (!where) return notFound("Invoice");
-    const { data, error } = parseBody(updateInvoiceSchema, await req.json());
+    const { data, error } = await parseBody(updateInvoiceSchema, req);
     if (error) return error;
     const { dueDate, status, ...fields } = data;
 

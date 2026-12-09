@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { handleApiError } from "@/lib/api";
+import { log } from "@/lib/log";
 import { SIGNATURE_HEADER, verifySignature } from "@/lib/webhook";
 
 const eventSchema = z.object({
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   try {
     const secret = process.env.PAYFLOW_WEBHOOK_SECRET;
     if (!secret) {
-      console.error("[webhook] PAYFLOW_WEBHOOK_SECRET is not set; rejecting all events");
+      log("error", "PAYFLOW_WEBHOOK_SECRET is not set; rejecting all webhook events");
       return NextResponse.json({ error: "Webhook not configured" }, { status: 503 });
     }
 
@@ -27,7 +28,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
-    const parsed = eventSchema.safeParse(JSON.parse(rawBody));
+    let json: unknown;
+    try {
+      json = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Invalid event" }, { status: 400 });
+    }
+    const parsed = eventSchema.safeParse(json);
     if (!parsed.success) return NextResponse.json({ error: "Invalid event" }, { status: 400 });
     const event = parsed.data;
 
@@ -42,7 +49,11 @@ export async function POST(req: Request) {
       });
       if (!invoice) return NextResponse.json({ error: "Unknown invoice" }, { status: 404 });
       if (toCents(event.data.amount) !== toCents(invoice.total)) {
-        console.warn(`[webhook] event ${event.id}: amount does not match invoice ${event.data.invoiceId}`);
+        log("warn", "webhook amount does not match invoice total", {
+          eventId: event.id,
+          invoiceId: event.data.invoiceId,
+          amount: event.data.amount,
+        });
         return NextResponse.json({ error: "Amount does not match the invoice total" }, { status: 422 });
       }
     }
