@@ -4,6 +4,8 @@
 
 Invoice Tracker is a small multi-user SaaS built the way Lovable, Bolt, v0 and Cursor build apps: Next.js, TypeScript, Prisma, PostgreSQL, Docker, a clean UI and a test suite that passes. It was audited, every finding was proven with an attack test, and then everything was fixed, one commit per finding.
 
+> **About this app.** Invoice Tracker is a reference app built for this case study, not a client project. Its flaws copy mistakes that are common in AI-built apps and were planted on purpose (listed in [`docs/injected-flaws.md`](docs/injected-flaws.md)); the audit and the fixes were done the same way as for a client.
+
 | | Before (tag `before`) | After (`main`) |
 |---|---|---|
 | Attacks from the audit that still work | **25 of 25** | **0 of 25** |
