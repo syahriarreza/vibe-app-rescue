@@ -1,16 +1,25 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { handleApiError, unauthorized } from "@/lib/api";
+import { handleApiError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin";
 
 export async function GET(req: Request) {
   try {
-    if (req.headers.get("x-admin-key") !== process.env.NEXT_PUBLIC_ADMIN_API_KEY) {
-      return unauthorized();
-    }
+    const { error } = await requireAdmin(req);
+    if (error) return error;
 
     const users = await prisma.user.findMany({
       orderBy: { createdAt: "desc" },
-      include: { _count: { select: { invoices: true } } },
+      // Explicit list of fields: never send password hashes to the browser.
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        companyName: true,
+        createdAt: true,
+        _count: { select: { invoices: true } },
+      },
     });
     return NextResponse.json(users);
   } catch (error) {

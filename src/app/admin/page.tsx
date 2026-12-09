@@ -19,15 +19,10 @@ export default function AdminPage() {
 
   useEffect(() => {
     async function load() {
-      const me = await fetch("/api/auth/me");
-      const user = me.ok ? await me.json() : null;
-      if (user?.role !== "ADMIN") {
-        router.push("/invoices");
-        return;
-      }
-      const res = await fetch("/api/admin/users", {
-        headers: { "x-admin-key": process.env.NEXT_PUBLIC_ADMIN_API_KEY! },
-      });
+      // The server checks the session and the admin role; the page holds no secret.
+      const res = await fetch("/api/admin/users");
+      if (res.status === 401) return router.push("/login");
+      if (!res.ok) return router.push("/invoices");
       setUsers(await res.json());
     }
     load();
